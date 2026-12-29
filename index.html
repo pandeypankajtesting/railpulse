@@ -4,63 +4,77 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#f26a21">
-  <meta name="description" content="A personal Indian train status companion with official NTES access and on-device GPS stop timer.">
+  <meta name="description" content="Personal Indian train running status and phone GPS monitor.">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
   <title>RailPulse Personal</title>
 </head>
 <body>
-  <main class="app">
-    <header class="top">
-      <div class="brand"><span class="mark">RP</span><div><strong>RailPulse</strong><small>PERSONAL</small></div></div>
-      <span class="private-pill">PRIVATE · ON THIS PHONE</span>
-    </header>
+<main class="app">
+  <header class="top">
+    <div class="brand"><span class="mark">RP</span><div><strong>RailPulse</strong><small>PERSONAL</small></div></div>
+    <span class="private-pill">YOUR PRIVATE TRACKER</span>
+  </header>
 
-    <section class="intro">
-      <p class="eyebrow">YOUR TRAIN COMPANION</p>
-      <h1>Track your journey.<br><em>Stay in the know.</em></h1>
-      <p class="muted">A simple personal tool using official railway information and your phone's GPS.</p>
-    </section>
+  <section class="intro">
+    <p class="eyebrow">INDIAN RAILWAYS · PERSONAL EDITION</p>
+    <h1>Your train,<br><em>live status.</em></h1>
+    <p class="muted">Search a train and view its reported running position without leaving RailPulse.</p>
+  </section>
 
-    <section class="card">
-      <div class="section-head"><span class="step">01</span><h2>Train status</h2></div>
-      <label for="trainNo">Train number</label>
-      <div class="search-row">
-        <input id="trainNo" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="e.g. 12555">
-        <button id="openNtes" class="primary">Check status <span>↗</span></button>
-      </div>
-      <p class="hint">Opens the official NTES service. Enter the same train number there to see live running information.</p>
-      <a class="text-link" href="https://enquiry.indianrail.gov.in/" target="_blank" rel="noopener">Open NTES directly ↗</a>
-    </section>
+  <section class="card">
+    <div class="section-head"><span class="step">01</span><h2>Find your train</h2></div>
+    <label for="trainNo">Train number</label>
+    <input id="trainNo" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="e.g. 12555">
+    <label for="journeyDate" class="date-label">Journey start date <span>(date it left its first station)</span></label>
+    <input id="journeyDate" type="date">
+    <button id="checkStatus" class="primary full">Check live status <span>→</span></button>
+    <div id="loading" class="loading hidden"><span class="spinner"></span> Fetching train information…</div>
+    <div id="error" class="error hidden" role="alert"></div>
+  </section>
 
-    <section class="card">
-      <div class="section-head"><span class="step">02</span><h2>My movement monitor</h2></div>
-      <div class="status-line"><span id="gpsDot" class="dot"></span><span id="gpsStatus">GPS monitoring is off</span></div>
-      <div class="timer-wrap">
-        <div class="timer-label">STATIONARY DURATION</div>
-        <div id="timer" class="timer">00:00:00</div>
-        <div id="movementLabel" class="movement-label">Start monitoring when you are aboard your train.</div>
-      </div>
-      <div class="stats">
-        <div><small>Last speed</small><strong id="speed">—</strong></div>
-        <div><small>GPS accuracy</small><strong id="accuracy">—</strong></div>
-        <div><small>Last GPS update</small><strong id="lastUpdate">—</strong></div>
-      </div>
-      <button id="gpsButton" class="primary full">Start GPS monitoring</button>
-      <p class="hint">Keep this page open and your phone location enabled. Browser background tracking is not guaranteed, especially on iPhone. This detects your phone's movement, not railway signalling.</p>
-    </section>
+  <section id="result" class="card result hidden" aria-live="polite">
+    <div class="result-top">
+      <div><p class="eyebrow">RUNNING INFORMATION</p><h2 id="trainName">Train status</h2><p id="trainMeta" class="muted compact"></p></div>
+      <span id="runBadge" class="run-badge">—</span>
+    </div>
+    <div class="delay-panel">
+      <div><small>Current reported delay</small><strong id="delay">—</strong></div>
+      <div class="align-right"><small>Current station</small><strong id="currentStation">—</strong></div>
+    </div>
+    <div class="position"><span class="position-dot"></span><div><strong id="positionText">Position details</strong><small id="updatedAt">Waiting for update time</small></div></div>
+    <div class="route-head"><strong>Journey stations</strong><span id="stationCount"></span></div>
+    <div id="routeList" class="route-list"></div>
+    <button id="refreshStatus" class="secondary full">Refresh status</button>
+    <p class="source-credit">Train data by <a href="https://loko.devh.in" target="_blank" rel="noopener">Loko</a></p>
+    <p class="hint">Independent third-party train information. Check official NTES for critical travel decisions.</p>
+  </section>
 
-    <section class="notice">
-      <span class="notice-icon">i</span>
-      <div><strong>Important</strong><p>GPS can detect that your phone appears stationary. It cannot tell why the train stopped or when it will restart. RailPulse will not invent a reason or countdown.</p></div>
-    </section>
+  <section class="card">
+    <div class="section-head"><span class="step">02</span><h2>Phone movement monitor</h2></div>
+    <div class="status-line"><span id="gpsDot" class="dot"></span><span id="gpsStatus">GPS monitoring is off</span></div>
+    <div class="timer-wrap">
+      <div class="timer-label">PHONE STATIONARY DURATION</div>
+      <div id="timer" class="timer">00:00:00</div>
+      <div id="movementLabel" class="movement-label">Start monitoring while aboard your train.</div>
+    </div>
+    <div class="stats">
+      <div><small>Last speed</small><strong id="speed">—</strong></div>
+      <div><small>GPS accuracy</small><strong id="accuracy">—</strong></div>
+      <div><small>Last GPS update</small><strong id="lastUpdate">—</strong></div>
+    </div>
+    <button id="gpsButton" class="primary full">Start GPS monitoring</button>
+    <p class="hint">Keep RailPulse open during monitoring. Browser GPS may pause in the background, especially on iPhone. This timer measures your phone's movement, not a confirmed train halt.</p>
+  </section>
 
-    <footer>
-      <span>RailPulse Personal · Prototype</span>
-      <a href="https://enquiry.indianrail.gov.in/" target="_blank" rel="noopener">Official NTES</a>
-    </footer>
-  </main>
-  <script src="app.js"></script>
+  <section class="notice">
+    <span class="notice-icon">i</span>
+    <div><strong>About stop reasons</strong><p>This version does not invent a reason or restart countdown. GPS can show that your phone is stationary, but it cannot identify railway signals, crossings or operational instructions.</p></div>
+  </section>
+
+  <footer><span>RailPulse Personal · v0.2</span><a href="https://enquiry.indianrail.gov.in/" target="_blank" rel="noopener">Official NTES ↗</a></footer>
+</main>
+<script src="app.js"></script>
 </body>
 </html>

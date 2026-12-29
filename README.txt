@@ -1,32 +1,26 @@
-RAILPULSE PERSONAL — STARTER PWA
+RAILPULSE PERSONAL v0.2
 
-What this version really does:
-1. Opens the official Indian Railways NTES website for real running-status enquiries.
-2. Uses the phone's own GPS, after you explicitly press Start GPS monitoring.
-3. Calculates a stationary-duration timer from repeated low-speed GPS readings.
-4. Works as an installable website on Android and iPhone when hosted over HTTPS.
+NEW:
+- In-app live train status using Loko's documented public API.
+- Train number + journey start date input.
+- Displays returned train name, running state, delay, current station, update time and station list.
+- Retains on-device GPS stationary timer.
+- Includes required visible "Train data by Loko" attribution.
 
-Important limitations:
-- It does NOT fetch or parse NTES running status inside this app. There is no unrestricted public NTES API established for this project. Official NTES integration documentation describes credentials shared separately with authorised integrations.
-- It does NOT know the operational reason for a halt or predict when a train will restart.
-- The GPS timer detects that the PHONE appears stationary. It cannot prove the train itself is stopped.
-- Keep the app open during monitoring. Mobile browsers may pause GPS in the background, particularly on iPhone.
-- This is a personal prototype, not an official Indian Railways product.
+LIVE DATA PROVIDER:
+Loko API docs: https://loko.devh.in/docs/live-train-status
+Endpoint: POST https://lokox.devh.in/api/v1/train/live/status
+Request JSON: {"train_number":"12841","date":"YYYY-MM-DD"}
+The date means the date the train departed its originating station, not necessarily today's date.
 
-HOW TO USE
-1. Host this folder on an HTTPS static host.
-2. Open the HTTPS URL on Android Chrome or iPhone Safari.
-3. Add to Home Screen:
-   Android Chrome: menu ⋮ > Add to Home screen / Install app.
-   iPhone Safari: Share > Add to Home Screen.
-4. Enter your train number and tap Check status. NTES opens in a new tab; search the same train there.
-5. When aboard, return to RailPulse and tap Start GPS monitoring. Allow location access.
-6. Keep the app open to observe the stationary timer.
-7. Tap Stop GPS monitoring when finished.
+ATTRIBUTION:
+Loko requires visible "Train data by Loko" credit with link on every screen showing its data. Included in result card.
 
-ZERO-COST HOSTING OPTIONS
-You can try GitHub Pages or Cloudflare Pages static hosting. Their free-plan availability and terms can change. Do not put API secrets in this front-end project.
-
-NEXT STEP FOR TRUE IN-APP LIVE STATUS
-Obtain authorised railway data access or a properly licensed provider API. Then add a backend adapter to fetch train status. Never scrape undocumented private endpoints or expose credentials in browser JavaScript.
-RailPulse deployment refresh
+IMPORTANT:
+- This is an independent third-party data provider, not Indian Railways/CRIS/NTES.
+- The public browser API is documented as keyless for web/mobile apps, with visible attribution and rate limits. Availability/terms can change.
+- Verify important journey information with official NTES: https://enquiry.indianrail.gov.in/
+- This app does not infer stop reason or restart countdown.
+- GPS timer measures phone stationary behaviour only; it cannot confirm the train is stopped.
+- Keep the app open during GPS monitoring; browser background tracking is not guaranteed.
+- No API key or secret is included in this static app.

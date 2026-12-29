@@ -1,7 +1,7 @@
 {
   "name": "RailPulse Personal",
   "short_name": "RailPulse",
-  "description": "Personal train status companion",
+  "description": "Personal Indian train live status and GPS monitor",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#f5f6f8",
