@@ -29,3 +29,4 @@ You can try GitHub Pages or Cloudflare Pages static hosting. Their free-plan ava
 
 NEXT STEP FOR TRUE IN-APP LIVE STATUS
 Obtain authorised railway data access or a properly licensed provider API. Then add a backend adapter to fetch train status. Never scrape undocumented private endpoints or expose credentials in browser JavaScript.
+RailPulse deployment refresh
