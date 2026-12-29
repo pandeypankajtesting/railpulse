@@ -24,3 +24,10 @@ IMPORTANT:
 - GPS timer measures phone stationary behaviour only; it cannot confirm the train is stopped.
 - Keep the app open during GPS monitoring; browser background tracking is not guaranteed.
 - No API key or secret is included in this static app.
+
+
+V0.2.1 PATCH:
+- Improved response parsing for direct and wrapped JSON payloads.
+- A valid train payload is accepted even if the response includes unrelated metadata.
+- If the provider returns an error or unexpected schema, the app now shows the provider's actual message and expandable technical response details.
+- Service worker cache name changed to railpulse-v021 to force updated assets after deployment.

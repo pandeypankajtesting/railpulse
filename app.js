@@ -31,27 +31,63 @@ function statusLabel(data) {
   if (s === "cancelled") return ["CANCELLED","warn"];
   return ["STATUS UNKNOWN","neutral"];
 }
-function safeText(value, fallback="—") { return value === null || value === undefined || value === "" ? fallback : String(value); }
-
+function safeText(value, fallback="—") {
+  return value === null || value === undefined || value === "" ? fallback : String(value);
+}
+function unwrapPayload(json) {
+  // Loko's documented response is a direct object. Keep support for common
+  // API gateway wrappers without assuming every response is wrapped.
+  if (json && typeof json === "object") {
+    if (json.data && typeof json.data === "object" &&
+        (json.data.train_name || json.data.running_status || json.data.days_schedule)) return json.data;
+    if (json.result && typeof json.result === "object" &&
+        (json.result.train_name || json.result.running_status || json.result.days_schedule)) return json.result;
+  }
+  return json;
+}
+function hasTrainPayload(data) {
+  return !!(data && typeof data === "object" &&
+    (data.train_name || data.running_status || data["running status"] ||
+     Array.isArray(data.days_schedule) || Array.isArray(data.stops)));
+}
+function describeProviderError(data, httpStatus) {
+  const e = data && data.error;
+  if (typeof e === "string" && e.trim()) return e;
+  if (e && typeof e === "object") {
+    if (e.message) return String(e.message);
+    if (e.detail) return String(e.detail);
+    try { return JSON.stringify(e); } catch {}
+  }
+  if (data && typeof data.message === "string" && data.message.trim()) return data.message;
+  if (data && typeof data.detail === "string" && data.detail.trim()) return data.detail;
+  return `The provider returned no usable train-status fields (HTTP ${httpStatus}).`;
+}
 function renderStatus(data) {
   $("result").classList.remove("hidden");
   $("trainName").textContent = safeText(data.train_name, `Train ${currentTrain}`);
-  $("trainMeta").textContent = `Train ${currentTrain} · Journey started ${currentDate}`;
+  $("trainMeta").textContent = `Train ${currentTrain} · Journey start ${currentDate}`;
   $("delay").textContent = formatDelay(data.delay);
   $("currentStation").textContent = safeText(data.curStn || data.current_station);
   const [label, cls] = statusLabel(data);
   $("runBadge").textContent = label;
   $("runBadge").className = `run-badge ${cls}`;
   const position = data.position || data.current_position || "";
-  $("positionText").textContent = position ? String(position) : (data.departedCurStn ? "Departed current station" : "Latest reported train position");
+  $("positionText").textContent = position ? String(position) :
+    (data.departedCurStn ? "Departed current station" : "Latest reported train position");
   $("updatedAt").textContent = `Last updated: ${safeText(data.lastUpdated || data.lastUpdateIsoDate, "Not provided")}`;
-  const stops = Array.isArray(data.days_schedule) ? data.days_schedule : (Array.isArray(data.stops) ? data.stops : []);
+
+  // Loko's documented live-status schema uses days_schedule entries with
+  // station_code, sch_arrival_time, sch_departure_time, actual_* and delay_*.
+  const stops = Array.isArray(data.days_schedule) ? data.days_schedule :
+    (Array.isArray(data.stops) ? data.stops : []);
   $("stationCount").textContent = `${stops.length} stops`;
   const list = $("routeList");
   list.replaceChildren();
   stops.forEach((stop, index) => {
     const row = document.createElement("div");
-    row.className = "route-item" + ((stop.station_code && stop.station_code === data.curStn) ? " current" : "");
+    const isCurrent = stop.station_code && data.curStn &&
+      String(stop.station_code).toUpperCase() === String(data.curStn).toUpperCase();
+    row.className = "route-item" + (isCurrent ? " current" : "");
     const marker = document.createElement("span"); marker.className = "route-marker";
     const info = document.createElement("div");
     const name = document.createElement("div"); name.className = "route-name";
@@ -63,17 +99,23 @@ function renderStatus(data) {
     const actual = stop.actual_arrival_time || stop.actual_departure_time;
     const scheduled = stop.sch_arrival_time || stop.sch_departure_time;
     const delay = stop.delay_in_arrival ?? stop.delay_in_departure;
-    const actualEl = document.createElement("b"); actualEl.textContent = safeText(actual || scheduled);
-    const delayEl = document.createElement("span"); delayEl.textContent = delay === undefined ? "" : formatDelay(delay);
+    const actualEl = document.createElement("b");
+    actualEl.textContent = safeText(actual || scheduled);
+    const delayEl = document.createElement("span");
+    delayEl.textContent = delay === undefined ? "" : formatDelay(delay);
     time.append(actualEl, delayEl);
     row.append(marker, info, time); list.append(row);
   });
   if (!stops.length) {
-    const p = document.createElement("p"); p.className = "hint"; p.textContent = "The provider returned no station list for this response."; list.append(p);
+    const p = document.createElement("p"); p.className = "hint";
+    p.textContent = "The provider returned train status but no station list.";
+    list.append(p);
   }
 }
 async function fetchLiveStatus(force=false) {
   clearError();
+  $("debugDetails").classList.add("hidden");
+  $("debugText").textContent = "";
   const train = $("trainNo").value.trim();
   const date = $("journeyDate").value;
   if (!/^\d{5,6}$/.test(train)) { showError("Enter a valid 5 or 6 digit train number."); $("trainNo").focus(); return; }
@@ -83,33 +125,51 @@ async function fetchLiveStatus(force=false) {
     showError("This provider caches live results for about one minute. Please wait before refreshing."); return;
   }
   currentTrain = train; currentDate = date;
-  $("loading").classList.remove("hidden"); $("checkStatus").disabled = true; $("refreshStatus").disabled = true;
+  $("loading").classList.remove("hidden");
+  $("checkStatus").disabled = true;
+  $("refreshStatus").disabled = true;
   try {
     const response = await fetch(`${API}/train/live/status`, {
-      method:"POST", headers:{"Content-Type":"application/json"},
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
       body:JSON.stringify({train_number:train,date})
     });
     const raw = await response.text();
-    let data;
-    try { data = JSON.parse(raw); } catch { throw new Error(raw.slice(0,180) || "The data provider returned an unreadable response."); }
-    if (!response.ok || data.success === false || data.error) {
-      throw new Error(data.error?.message || data.message || `Data provider error (${response.status}).`);
+    let json;
+    try { json = JSON.parse(raw); }
+    catch {
+      throw new Error(`The data provider did not return JSON (HTTP ${response.status}).`);
     }
-    if (!data || typeof data !== "object" || (!data.train_name && !data.running_status && !data.days_schedule)) {
-      throw new Error("No usable live status was returned. Check the train number and journey start date.");
+    const data = unwrapPayload(json);
+
+    // A valid payload wins over incidental metadata fields such as "error".
+    if (response.ok && hasTrainPayload(data)) {
+      lastFetchAt = Date.now();
+      renderStatus(data);
+      $("result").scrollIntoView({behavior:"smooth", block:"start"});
+      return;
     }
-    lastFetchAt = Date.now();
-    renderStatus(data);
+
+    const detail = describeProviderError(data, response.status);
+    const message = response.ok
+      ? `The provider responded, but did not return train status: ${detail}`
+      : `Train data request failed (HTTP ${response.status}): ${detail}`;
+    showError(message);
+    $("debugText").textContent = JSON.stringify({
+      http_status: response.status,
+      response: json
+    }, null, 2);
+    $("debugDetails").classList.remove("hidden");
   } catch (err) {
-    showError(`${err.message || "Could not retrieve train status."} You can verify the same train on official NTES.`);
+    showError(err.message || "Could not retrieve train status. Check your internet connection.");
+    $("debugText").textContent = String(err.stack || err);
+    $("debugDetails").classList.remove("hidden");
   } finally {
-    $("loading").classList.add("hidden"); $("checkStatus").disabled = false; $("refreshStatus").disabled = false;
+    $("loading").classList.add("hidden");
+    $("checkStatus").disabled = false;
+    $("refreshStatus").disabled = false;
   }
 }
-$("checkStatus").addEventListener("click", () => fetchLiveStatus(true));
-$("refreshStatus").addEventListener("click", () => fetchLiveStatus(true));
-$("trainNo").addEventListener("input", () => $("trainNo").value = $("trainNo").value.replace(/\D/g,"").slice(0,6));
-
 function fmtDuration(ms) {
   const s = Math.max(0,Math.floor(ms/1000));
   return [Math.floor(s/3600),Math.floor((s%3600)/60),s%60].map(v=>String(v).padStart(2,"0")).join(":");
